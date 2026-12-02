@@ -29,4 +29,65 @@ Notes:
 """
 
 def package_dependency_resolver(packages: dict[str, list[str]]) -> list[str]:
+    from heapq import heapify, heappop, heappush
+    # pkg -> dependency in given dict
+    # needs reversing so a directed edge = dep -> pkg
+    if not packages:
+        return []
+
+    valid_pkgs = set(packages.keys())   # removing duplicates
+
+    # init the structs - dict removes need for translation
+    adj: dict[str, list[str]] = {pkg: [] for pkg in valid_pkgs}
+    in_degree: dict[str, int] = {pkg: 0 for pkg in valid_pkgs}
+
+    # build graph by reversing dict
+    for pkg, deps in packages.items():
+        for dep in deps:
+            if dep in valid_pkgs:
+                adj[dep].append(pkg)
+                in_degree[pkg] += 1
+
+    # collect all pks w/ in-degree of 0 to init queue
+    ready_q: list[str] = [pkg for pkg, count in in_degree.items() if count == 0]
+    heapify(ready_q)
+
+    res = []
+
+    while ready_q:
+        curr = heappop(ready_q)
+        res.append(curr)
+
+        for dep in adj[curr]:
+            in_degree[dep] -= 1
+            if in_degree[dep] == 0:
+                heappush(ready_q, dep)
+
+    if len(res) == len(valid_pkgs):
+        return res
     
+    # otherwise circular
+    return []
+
+
+if __name__ == "__main__":
+    print(package_dependency_resolver({
+        "app": ["database"],
+        "database": ["driver"],
+        "driver": []
+        }))  # Expected: ["driver", "database", "app"]
+    print(package_dependency_resolver({
+        "A": [],
+        "B": ["A"],
+        "C": ["A", "B"]
+        }))  # Expected: ["A", "B", "C"]
+    print(package_dependency_resolver({}))  # Expected: []
+    print(package_dependency_resolver({
+        "X": ["Y"],
+        "Y": ["X"]}))  # Expected: []
+    print(package_dependency_resolver({
+        "web": [],
+        "api": [],
+        "frontend": ["web"],
+        "backend": ["api"]
+        }))  # Expected: ["api", "web", "backend", "frontend"]
